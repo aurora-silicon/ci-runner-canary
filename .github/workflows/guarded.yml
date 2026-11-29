@@ -43,6 +43,9 @@ jobs:
         run: |
           echo "runner=$RUNNER_NAME env=$RUNNER_ENVIRONMENT event=$GITHUB_EVENT_NAME ref=$GITHUB_REF wfref=$GITHUB_WORKFLOW_REF"
           git log --oneline -2; ls
+      - name: hosted-image parity (rustup)
+        if: runner.environment == 'self-hosted'
+        run: rustup --version && rustup toolchain install 1.96.0 --profile minimal --no-self-update && rustc +1.96.0 --version
       - name: lab must be unreachable
         if: runner.environment == 'self-hosted'
         run: |

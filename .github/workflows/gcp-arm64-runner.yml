@@ -67,10 +67,19 @@ jobs:
         if: github.repository != 'aurora-silicon/ci-runner-canary'
         shell: bash
         run: bash .github/ci/gcp-arm64.sh
+      - name: Release the GCP runner
+        if: always()
+        shell: bash
+        env:
+          RUNNER_STATE: completed
+        run: *set_runner_state
 
   release:
     needs: [authorize, run]
-    if: always() && needs.authorize.result != 'skipped'
+    if: >-
+      always() &&
+      needs.authorize.result != 'skipped' &&
+      needs.run.result != 'success'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:

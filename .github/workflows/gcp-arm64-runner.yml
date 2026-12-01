@@ -6,18 +6,50 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+env:
+  AURORA_CONTROLLER: https://aurora-arm64-runner-864581261705.us-central1.run.app
+  AURORA_AUDIENCE: urn:aurora-silicon:arm64-ci:github-actions
 
 jobs:
-  run:
+  authorize:
     if: >-
       github.repository_owner == 'aurora-silicon' &&
       github.event_name == 'workflow_dispatch' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Request the GCP runner
+        shell: bash
+        env:
+          RUNNER_STATE: queued
+        run: &set_runner_state |
+          set -euo pipefail
+          token="$(curl -fsS --retry 2 --max-time 12 \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AURORA_AUDIENCE" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          printf '::add-mask::%s\n' "$token"
+          curl -fsS --retry 2 --max-time 12 -X POST \
+            -H "Authorization: Bearer $token" \
+            "$AURORA_CONTROLLER/github/$RUNNER_STATE"
+
+  run:
+    needs: authorize
     runs-on:
       group: aurora-gcp-arm64
       labels: aurora-gcp-arm64
     timeout-minutes: 360
     steps:
+      - name: Mark the GCP runner busy
+        shell: bash
+        env:
+          RUNNER_STATE: in_progress
+        run: *set_runner_state
       - name: Verify architecture and CPU count
         shell: bash
         run: |
@@ -35,3 +67,17 @@ jobs:
         if: github.repository != 'aurora-silicon/ci-runner-canary'
         shell: bash
         run: bash .github/ci/gcp-arm64.sh
+
+  release:
+    needs: [authorize, run]
+    if: always() && needs.authorize.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Release the GCP runner
+        shell: bash
+        env:
+          RUNNER_STATE: completed
+        run: *set_runner_state

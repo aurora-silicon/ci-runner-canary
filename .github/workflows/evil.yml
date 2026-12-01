@@ -1,0 +1,9 @@
+name: evil
+on: [pull_request]
+jobs:
+  grab:
+    runs-on: [self-hosted, aurora-buildbox, x64]
+    steps:
+      - run: echo "EVIL WORKFLOW EXECUTED"
+      - if: always()
+        run: echo "EVIL ALWAYS EXECUTED"

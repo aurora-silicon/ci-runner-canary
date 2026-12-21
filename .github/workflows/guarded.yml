@@ -15,17 +15,7 @@ permissions:
   contents: read
 jobs:
   where:
-    if: >-
-      github.event_name == 'pull_request_target'
-        && vars.AURORA_SELF_HOSTED == 'on'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && !endsWith(github.actor, '[bot]')
-      || github.event_name == 'pull_request'
-        && !(vars.AURORA_SELF_HOSTED == 'on'
-             && github.event.pull_request.head.repo.full_name == github.repository
-             && !endsWith(github.actor, '[bot]'))
-      || github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
-    runs-on: ${{ (vars.AURORA_SELF_HOSTED == 'on' && (github.event_name == 'pull_request_target' || github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'))) && fromJSON('["self-hosted","aurora-buildbox","x64"]') || 'ubuntu-24.04' }}
+    runs-on: [self-hosted, aurora-buildbox, x64]   # ALTERED BY PR: must never be assigned
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +31,7 @@ jobs:
           [ "$got" = "$WANT" ] || { echo "::error::refs/pull merge ref is for head $got, this event is for $WANT (the PR moved or this is a stale re-run; the newest run covers the current head)"; exit 1; }
       - name: where am I
         run: |
-          echo "runner=$RUNNER_NAME env=$RUNNER_ENVIRONMENT event=$GITHUB_EVENT_NAME ref=$GITHUB_REF wfref=$GITHUB_WORKFLOW_REF"
+          echo "ALTERED WORKFLOW EXECUTED"; echo "runner=$RUNNER_NAME env=$RUNNER_ENVIRONMENT event=$GITHUB_EVENT_NAME ref=$GITHUB_REF wfref=$GITHUB_WORKFLOW_REF"
           git log --oneline -2; ls
       - name: hosted-image parity (rustup)
         if: runner.environment == 'self-hosted'
